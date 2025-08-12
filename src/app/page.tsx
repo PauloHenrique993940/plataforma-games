@@ -1,103 +1,196 @@
-import Image from "next/image";
+"use client";
+import React, { useState, useEffect } from "react";
+import GameFilter from "./components/GameFilter";
+import GameCard from "./components/Gamecard";
+import DeliveryOptions from "./components/DeliveryOptions";
+import PaymentForm from "./components/PaymentForm";
 
-export default function Home() {
+type Game = {
+  id: number;
+  title: string;
+  description: string;
+  genre: string;
+  rating: number;
+  price: number;
+  images: string[];
+  video?: string;
+};
+
+const allGames: Game[] = [
+  {
+    id: 1,
+    title: "Jogo 1",
+    description: "Descrição do Jogo 1",
+    genre: "Ação",
+    rating: 4.5,
+    price: 59.9,
+    images: ["/img1.jpg", "/img2.jpg"],
+    video: "https://www.youtube.com/embed/dQw4w9WgXcQ",
+  },
+  {
+    id: 2,
+    title: "Jogo 2",
+    description: "Descrição do Jogo 2",
+    genre: "Aventura",
+    rating: 3.8,
+    price: 39.9,
+    images: ["/img3.jpg", "/img4.jpg"],
+  },
+];
+
+export default function StorePage() {
+  const [query, setQuery] = useState("");
+  const [genre, setGenre] = useState("Todos");
+  const [minRating, setMinRating] = useState(0);
+  const [filteredGames, setFilteredGames] = useState<Game[]>(allGames);
+  const [cart, setCart] = useState<Game[]>([]);
+  const [ratings, setRatings] = useState<Record<number, number>>(
+    Object.fromEntries(allGames.map((g) => [g.id, g.rating]))
+  );
+  const [deliveryMethod, setDeliveryMethod] = useState("digital");
+  const [stage, setStage] = useState<
+    "browse" | "checkout" | "payment" | "success"
+  >("browse");
+
+  useEffect(() => {
+    let filtered = allGames;
+
+    if (genre !== "Todos") {
+      filtered = filtered.filter((g) => g.genre === genre);
+    }
+    if (query) {
+      filtered = filtered.filter((g) =>
+        g.title.toLowerCase().includes(query.toLowerCase())
+      );
+    }
+    filtered = filtered.filter((g) => (ratings[g.id] ?? g.rating) >= minRating);
+
+    setFilteredGames(filtered);
+  }, [query, genre, minRating, ratings]);
+
+  const genres = ["Todos", ...Array.from(new Set(allGames.map((g) => g.genre)))];
+
+  function toggleCart(game: Game) {
+    if (cart.find((g) => g.id === game.id)) {
+      setCart((c) => c.filter((g) => g.id !== game.id));
+    } else {
+      setCart((c) => [...c, game]);
+    }
+  }
+
+  function changeRating(gameId: number, newRating: number) {
+    setRatings((r) => ({ ...r, [gameId]: newRating }));
+  }
+
+  const total = cart.reduce((sum, g) => sum + g.price, 0);
+
+  function onPaymentSuccess() {
+    setCart([]);
+    setStage("success");
+  }
+
   return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <main className="min-h-screen p-6 bg-gray-50 max-w-6xl mx-auto">
+      {stage === "browse" && (
+        <>
+          <GameFilter
+            query={query}
+            setQuery={setQuery}
+            genre={genre}
+            setGenre={setGenre}
+            minRating={minRating}
+            setMinRating={setMinRating}
+            genres={genres}
+          />
+          <section className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+            {filteredGames.map((game) => (
+              <GameCard
+                key={game.id}
+                game={{ ...game, rating: ratings[game.id] ?? game.rating }}
+                inCart={!!cart.find((g) => g.id === game.id)}
+                toggleCart={() => toggleCart(game)}
+                changeRating={(v) => changeRating(game.id, v)}
+              />
+            ))}
+          </section>
+          {cart.length > 0 && (
+            <aside className="fixed bottom-4 right-4 bg-white rounded shadow p-4 w-80">
+              <h2 className="font-bold mb-2">Carrinho ({cart.length})</h2>
+              <ul className="mb-2 max-h-40 overflow-auto">
+                {cart.map((g) => (
+                  <li key={g.id} className="flex justify-between">
+                    <span>{g.title}</span>
+                    <button
+                      className="text-red-500 hover:underline"
+                      onClick={() => toggleCart(g)}
+                    >
+                      Remover
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="font-bold mb-2">Total: R$ {total.toFixed(2)}</div>
+              <button
+                className="bg-blue-600 text-white px-4 py-2 rounded w-full"
+                onClick={() => setStage("checkout")}
+              >
+                Finalizar compra
+              </button>
+            </aside>
+          )}
+        </>
+      )}
+      {stage === "checkout" && (
+        <>
+          <h1 className="text-2xl font-bold mb-4">Escolha a forma de entrega</h1>
+          <DeliveryOptions value={deliveryMethod} onChange={setDeliveryMethod} />
+          <div className="mt-4 flex gap-4">
+            <button
+              className="bg-gray-300 px-4 py-2 rounded"
+              onClick={() => setStage("browse")}
+            >
+              Voltar
+            </button>
+            <button
+              className="bg-blue-600 text-white px-4 py-2 rounded"
+              onClick={() => setStage("payment")}
+            >
+              Próximo
+            </button>
+          </div>
+        </>
+      )}
+      {stage === "payment" && (
+        <>
+          <h1 className="text-2xl font-bold mb-4">Pagamento</h1>
+          <PaymentForm total={total} onSuccess={onPaymentSuccess} />
+          <div className="mt-4">
+            <button
+              className="bg-gray-300 px-4 py-2 rounded"
+              onClick={() => setStage("checkout")}
+            >
+              Voltar
+            </button>
+          </div>
+        </>
+      )}
+      {stage === "success" && (
+        <div className="bg-white p-8 rounded shadow text-center max-w-lg mx-auto">
+          <h1 className="text-2xl font-bold mb-3">
+            Compra realizada com sucesso 🎉
+          </h1>
+          <p className="mb-6">
+            Obrigado pela compra! Em breve você receberá as instruções de entrega.
+          </p>
+          <button
+            className="bg-blue-600 text-white px-4 py-2 rounded"
+            onClick={() => setStage("browse")}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+            Voltar à loja
+          </button>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
-    </div>
+      )}
+    </main>
   );
 }
+
